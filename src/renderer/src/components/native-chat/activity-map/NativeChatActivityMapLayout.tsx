@@ -19,7 +19,7 @@ import { useAppStore } from '@/store'
 import { resolveWorkspaceDirectory } from '@/lib/workspace/paths/workspace-directory'
 import { activityMapJournalSummary } from '../../../../../shared/agent-session/activity/activity-map-journal-summary'
 import { activityMapJournalTelemetry } from '../../../../../shared/agent-session/activity/activity-map-journal-telemetry'
-import { structuredAgentSessionPaneKey } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
+import { chatPaneKey } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { useNativeChatLiveSession } from '../session/terminal/read/use-native-chat-live-session'
 import { useActivityMapProviderOptions } from './use-activity-map-preferences'
 import { mergeTerminalActivity } from '../../../../../shared/agent-session/activity/merge-terminal-activity'
@@ -152,7 +152,7 @@ function NativeChatActivityMapSession({
   const host = pane.target.kind === 'environment' ? pane.target.environmentId : null
   const transcript = useNativeChatLiveSession({
     agent: pane.agent,
-    paneKey: structuredAgentSessionPaneKey(pane.tabId, pane.sessionId),
+    paneKey: chatPaneKey(pane.sessionId),
     sessionId: controller.transcriptSessionId ?? null,
     transcriptPath: controller.transcriptPath,
     runtimeEnvironmentId: host,

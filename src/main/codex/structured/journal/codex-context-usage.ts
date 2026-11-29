@@ -1,7 +1,9 @@
 import type { AgentSessionContextUsage } from '../../../../shared/agent-session/conversation-context/agent-session-context-usage'
 import { parseAgentJournalItemKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { writeAgentJournalTurnRow } from '../../../native-chat/agent-session-timeline/agent-journal-turn-row-revision'
-import type { StructuredAgentSessionEventSink } from '../../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
+import type { CodexJournalTranslatorDeps } from './codex-structured-journal-contracts'
+import type { CodexStructuredSessionEvent } from '../session-lifecycle/codex-structured-session-state'
+import { CODEX_TOKEN_USAGE_METHOD } from '../background-work/codex-subagent-activity'
 import { readRecord } from '../../app-server/codex-item-field-readers'
 import type { CodexJournalActiveTurns } from './codex-structured-journal-translation-turn-state'
 import { readCodexTurnId } from '../../app-server/codex-structured-thread-facts'
@@ -42,24 +44,29 @@ export function readCodexContextUsage(
 }
 
 /** Resume can replay usage without an open turn; attach it to the newest row then. */
-export function recordCodexContextUsage(input: {
-  sink: StructuredAgentSessionEventSink
-  activeTurns: Pick<CodexJournalActiveTurns, 'current' | 'has'>
-  attributionFor: CodexRowAttribution
-  threadId: string
-  params: unknown
-  capturedAt: number
-}): void {
-  const contextUsage = readCodexContextUsage(input.params, input.capturedAt)
+export function recordCodexContextUsage(
+  deps: CodexJournalTranslatorDeps,
+  activeTurns: Pick<CodexJournalActiveTurns, 'current' | 'has'>,
+  attributionFor: CodexRowAttribution,
+  event: Extract<CodexStructuredSessionEvent, { type: 'notification' }>
+): void {
+  // Child-thread usage must not replace the session's context reading.
+  if (
+    event.method !== CODEX_TOKEN_USAGE_METHOD ||
+    event.threadId !== (deps.primaryThreadId?.() ?? null)
+  ) {
+    return
+  }
+  const contextUsage = readCodexContextUsage(event.params, deps.now?.() ?? Date.now())
   if (!contextUsage) {
     return
   }
-  const turnId = readCodexTurnId(input.params) ?? input.activeTurns.current(input.threadId)
-  const openTurnId = turnId && input.activeTurns.has(input.threadId, turnId) ? turnId : null
-  const scope = openTurnId ? input.attributionFor(input.threadId, openTurnId).turnScope : null
+  const turnId = readCodexTurnId(event.params) ?? activeTurns.current(event.threadId)
+  const openTurnId = turnId && activeTurns.has(event.threadId, turnId) ? turnId : null
+  const scope = openTurnId ? attributionFor(event.threadId, openTurnId).turnScope : null
   const identity = scope?.kind === 'turn' ? parseAgentJournalItemKey(scope.turnItemId) : null
   writeAgentJournalTurnRow(
-    input.sink,
+    deps.sink,
     identity ? { identity } : { newest: true },
     { contextUsage },
     { publish: true }

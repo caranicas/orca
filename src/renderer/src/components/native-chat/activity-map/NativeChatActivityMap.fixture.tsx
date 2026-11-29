@@ -195,7 +195,13 @@ function layout(width: number) {
             journalItems: ITEMS,
             epoch: 'map-epoch',
             hostClock: null,
-            contextClear: { clears: 0, clearing: false, rows: ITEMS, onClearSent: () => () => {} },
+            contextClear: {
+              conversationKey: 'map-session',
+              clears: 0,
+              clearing: false,
+              rows: ITEMS,
+              onClearSent: () => () => {}
+            },
             isWorking: true,
             readCurrent: true,
             status: 'ready',

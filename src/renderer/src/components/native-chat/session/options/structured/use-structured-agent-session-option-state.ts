@@ -102,6 +102,8 @@ export function useStructuredAgentSessionOptionState(args: {
             transcriptSessionId: acceptedSupport.result.transcriptSessionId,
             acceptsImages: acceptedSupport.result.acceptsImages,
             canSwitchAccount: acceptedSupport.result.canSwitchAccount === true,
+            canSwitchAntigravityAccount:
+              acceptedSupport.result.canSwitchAntigravityAccount === true,
             rewind: acceptedSupport.result.rewind ?? {
               supported: false as const,
               reason: 'unsupported' as const
@@ -261,7 +263,8 @@ export function useStructuredAgentSessionOptionState(args: {
       transcriptPath: support?.fence === fence ? support.transcriptPath : undefined,
       transcriptSessionId: support?.fence === fence ? support.transcriptSessionId : undefined,
       acceptsImages: support?.acceptsImages,
-      canSwitchAccount: support?.canSwitchAccount
+      canSwitchAccount: support?.canSwitchAccount,
+      canSwitchAntigravityAccount: support?.canSwitchAntigravityAccount
     },
     rereadOptions,
     receiveCatalog,
