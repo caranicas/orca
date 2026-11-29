@@ -27,7 +27,7 @@ export function hasCustomPinnedGroup(
 }
 
 export function partitionPinnedWorkspaces(
-  worktrees: Worktree[],
+  worktrees: readonly Worktree[],
   grouping: PinnedWorkspaceGrouping | undefined,
   childrenByParent: ReadonlyMap<string, readonly Worktree[]>
 ): { key: string; name: string; items: Worktree[] }[] {

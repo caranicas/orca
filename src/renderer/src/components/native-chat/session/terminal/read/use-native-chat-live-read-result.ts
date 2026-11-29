@@ -8,6 +8,7 @@ import type { NativeChatLiveSession } from './native-chat-live-session-contract'
 type Input = NativeChatLiveMergeInput &
   Pick<
     NativeChatLiveSession,
+    | 'transcriptIdentity'
     | 'activityMap'
     | 'hasMore'
     | 'loadingEarlier'
@@ -28,6 +29,7 @@ export function useNativeChatLiveReadResult({
   hookHasWorkingSubagents,
   loading,
   error,
+  transcriptIdentity,
   activityMap,
   hasMore,
   loadingEarlier,
@@ -50,6 +52,7 @@ export function useNativeChatLiveReadResult({
         loading,
         error
       }),
+      transcriptIdentity,
       activityMap,
       hasMore,
       loadingEarlier,
@@ -69,6 +72,7 @@ export function useNativeChatLiveReadResult({
       hookHasWorkingSubagents,
       loading,
       error,
+      transcriptIdentity,
       activityMap,
       hasMore,
       loadingEarlier,
