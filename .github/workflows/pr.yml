@@ -169,9 +169,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # Fetch 50 for merge HEAD^1, no merge-base graph needed. Full-tree checkout omits blob:none to avoid refetching ~30k blobs (23s versus ~11s).
-          fetch-depth: 50
+          # Forks compare changed-code findings with their last integrated upstream revision.
+          fetch-depth: ${{ github.repository == 'stablyai/orca' && 50 || 0 }}
           persist-credentials: false
+
+      - &select-code-analysis-baseline
+        name: Select code-analysis baseline
+        id: analysis_base
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$PR_BASE"
+          if [ "$GITHUB_REPOSITORY" != stablyai/orca ]; then
+            git fetch --no-tags https://github.com/stablyai/orca.git main
+            base="$(git merge-base HEAD FETCH_HEAD)"
+          fi
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
 
       # The dependency action below restores Node 24 before installing or building packages.
       - name: Prepare Node 18 smoke runtime
@@ -274,6 +287,8 @@ jobs:
 
       - name: Enforce ast-grep rules
         if: needs.code_paths.outputs.static_analysis == 'true'
+        env:
+          ORCA_CODE_ANALYSIS_BASE: ${{ github.repository != 'stablyai/orca' && steps.analysis_base.outputs.sha || '' }}
         run: |
           node_modules/.bin/ast-grep test --config config/sgconfig.yml --skip-snapshot-tests
           node config/scripts/static-analysis/structural-scan/ast-grep-gates.mjs --format=github
@@ -363,17 +378,7 @@ jobs:
           fetch-depth: ${{ github.repository == 'stablyai/orca' && 50 || 0 }}
           persist-credentials: false
 
-      - name: Select code-analysis baseline
-        id: analysis_base
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          base="$PR_BASE"
-          if [ "$GITHUB_REPOSITORY" != stablyai/orca ]; then
-            git fetch --no-tags https://github.com/stablyai/orca.git main
-            base="$(git merge-base HEAD FETCH_HEAD)"
-          fi
-          echo "sha=$base" >> "$GITHUB_OUTPUT"
+      - *select-code-analysis-baseline
 
       - uses: ./.github/actions/install-node-dependencies
         if: needs.code_paths.outputs.mobile_dependencies != 'true'
