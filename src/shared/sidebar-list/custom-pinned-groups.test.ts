@@ -257,6 +257,7 @@ describe('custom pinned workspace sections', () => {
     }).render(new Set())
     const collapsed = scopeHostSectionCollapse({
       rows: rendered,
+      plannedRows: rendered,
       collapsedGroups: new Set([remoteKey])
     })
     expect(collapsed.filter((entry) => entry.type === 'item')).toHaveLength(0)

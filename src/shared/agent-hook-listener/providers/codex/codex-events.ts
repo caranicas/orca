@@ -22,7 +22,7 @@ import {
   reconcileCodexSubagentTranscript
 } from './codex-subagent-transcript'
 import {
-  codexTurnApprovalsAreAutoReviewed,
+  resolveCodexApprovalOwnedState,
   reconcileCodexSubagentReviewer
 } from './codex-subagent-reviewer'
 import { readFirstString } from '../../interactive-tool'
@@ -46,7 +46,6 @@ import {
   pendingCodexAsyncQuestion,
   trackCodexAsyncQuestions
 } from './codex-async-questions'
-import { reviewerEvidenceDeferred } from './codex-rollout-prefetch-scope'
 import { retireCodexPaneTranscripts } from './codex-pane-transcript-retirement'
 
 export function buildCodexStatusPayload(
@@ -128,7 +127,8 @@ export function normalizeCodexSubagentLifecycleEvent(
       {
         agentType: readString(hookPayload, 'agent_type'),
         model: readString(hookPayload, 'model'),
-        state: 'working'
+        state: 'working',
+        fromHook: true
       },
       Date.now()
     )
@@ -152,26 +152,6 @@ export function normalizeCodexSubagentLifecycleEvent(
     state.codexSubagentTranscriptByPaneKey.get(paneKey)?.subagents.delete(agentId)
   }
   return buildCodexCachedStatusPayload(state, eventName, paneKey, hookPayload)
-}
-
-/** Codex PermissionRequest precedes reviewer/user decisions; suppress reviewer-owned waiting (STA-7698). request_user_input still blocks a human on PreToolUse (#9861). */
-function resolveCodexApprovalOwnedState(
-  state: HookListenerState,
-  eventName: unknown,
-  paneKey: string,
-  transcriptPath: string | undefined,
-  stateName: 'working' | 'waiting' | 'done'
-): 'working' | 'waiting' | 'done' {
-  // Unread rollout bytes may hold a newer reviewer; show the prompt rather than risk hiding a human's approval.
-  if (stateName !== 'waiting' || eventName !== 'PermissionRequest' || reviewerEvidenceDeferred()) {
-    return stateName
-  }
-  return codexTurnApprovalsAreAutoReviewed(
-    state.codexSubagentTranscriptByPaneKey.get(paneKey),
-    transcriptPath
-  )
-    ? 'working'
-    : stateName
 }
 
 export function normalizeCodexEvent(
@@ -259,7 +239,8 @@ export function normalizeCodexEvent(
       {
         agentType: readString(hookPayload, 'agent_type'),
         model: readString(hookPayload, 'model'),
-        state: childState === 'waiting' ? 'waiting' : 'working'
+        state: childState === 'waiting' ? 'waiting' : 'working',
+        fromHook: true
       },
       Date.now()
     )
