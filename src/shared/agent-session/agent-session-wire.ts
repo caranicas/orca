@@ -68,6 +68,8 @@ export type AgentSessionHistoryRequest = {
   cursor?: AgentJournalCursor
   limit?: number
   activityMapOptions?: ActivityMapProviderOptions
+  /** Inclusive lower sequence for a `before` page. The cursor remains exclusive. */
+  fromSequence?: number
 }
 
 /** A subagent named by a roster row the page does not carry, while its own rows are on it. */

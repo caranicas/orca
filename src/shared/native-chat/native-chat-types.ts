@@ -1,4 +1,5 @@
 import type { BotTidyUpNote } from '../bots/bot-tidy-up'
+import type { LookAroundOffNote, TidyUpOffNote } from '../bots/bot-look-around-off-note'
 import type { TookOverNotice } from './took-over-notice'
 import type {
   NativeChatBotCardFields,
@@ -38,7 +39,7 @@ import type { WaitEnding } from '../automation-once'
 import type { BotAutomationFacts } from '../bots/bot-automation-rows'
 import type { AgentMessageSource } from '../agent-session/journal/agent-session-message-source'
 import type { ConnectorMessageAsker } from '../connector-message-asker'
-import type { OtherPersonTypist } from '../agent-session/journal/agent-journal-typed-by'
+import type { PersonTypist } from '../agent-session/journal/agent-journal-typed-by'
 import type { BotItemNoteItem, BotItemNoteView } from '../bots/bot-item-note'
 import type { BotContextNote } from '../bots/bot-context-note'
 import type { AutomationResultNote } from '../bots/bot-automation-result-note'
@@ -82,6 +83,7 @@ export type NativeChatTextBlock = {
   forkedFrom?: AgentSessionForkedFromMark
   /** On a harness-switched divider: which harnesses the chat switched between. */
   harnessSwitch?: AgentSessionHarnessSwitchRow
+  compaction?: { tokensBefore?: number; tokensAfter?: number; idle?: true }
   /** On a usage-limit line: the turn the limit ended, which its Continue picks up. */
   usageLimitTurnItemId?: string
   /** On an automation's result note: the run and its result. */
@@ -92,6 +94,10 @@ export type NativeChatTextBlock = {
   botContext?: BotContextNote
   /** A tidy-up changed the bot's memory: the line offers its summary. */
   tidyUp?: BotTidyUpNote
+  /** Failed looks turned Look around off: the line says how many. */
+  lookAroundOff?: LookAroundOffNote
+  /** Failed tidy-ups turned Tidy-up off: the line says how many and the last error. */
+  tidyUpOff?: TidyUpOffNote
 } & NativeChatBotCardFields
 
 /** Tool arguments remain unknown because provider shapes differ; renderers preview the serialized payload. */
@@ -107,36 +113,12 @@ export type NativeChatToolCallBlock = NativeChatToolMetadata & {
   endedAs?: AgentJournalToolCallEnding
 }
 
-/** One resolved hunk from a provider's edit result, carrying true file ranges. */
-export type NativeChatEditPatchHunk = {
-  oldStart: number
-  oldLines: number
-  newStart: number
-  newLines: number
-  /** Signed unified rows, as the provider emitted them. */
-  lines: string[]
-}
-
-/** Provider-resolved file hunks: Claude attaches them to results; Codex resolves ranges in its patch before sending. */
-export type NativeChatEditPatch = {
-  filePath?: string
-  hunks: NativeChatEditPatchHunk[]
-}
-
-/** The result returned to the agent for a prior tool call. */
-export type NativeChatToolResultBlock = {
-  type: 'tool-result'
-  output: string
-  isError?: boolean
-  isInterrupted?: boolean
-  durationMs?: number
-  /** The call this result answers, when the producer knows it; otherwise pairing is positional. */
-  callId?: string
-  /** Present only for edit tools whose result reported resolved hunks. */
-  editPatch?: NativeChatEditPatch
-  /** The journal item to fetch when `output` is only a head of what the tool returned. */
-  fullOutputItemId?: string
-}
+import type { NativeChatToolResultBlock } from './tools/native-chat-tool-result-block'
+export type {
+  NativeChatToolResultBlock,
+  NativeChatEditPatch,
+  NativeChatEditPatchHunk
+} from './tools/native-chat-tool-result-block'
 
 /** Local path or remote URL, exactly one populated; optional alt text. */
 export type NativeChatImageRefBlock = {
@@ -289,8 +271,9 @@ export type NativeChatMessage = AgentJournalProducerLinkage & {
   from?: AgentMessageSource
   /** On a user-role message Orca delivered from a connector: who asked and where, for its tag. */
   asker?: ConnectorMessageAsker
-  /** On a person's message typed by someone other than the host's owner, on their paired computer. */
-  typedByOther?: OtherPersonTypist
+  /** On a person's message typed on a paired computer under a named account; drawn only when that is
+   *  not the viewer (`typistOtherThanViewer`). */
+  typist?: PersonTypist
   /** Owning bot preserved when an item-mail card was edited before sending. */
   itemOwner?: BotItemOwner
   /** What the chat draws in place of its text, which stays the readable form copy and titles use:

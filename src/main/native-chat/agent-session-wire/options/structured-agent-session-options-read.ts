@@ -168,12 +168,6 @@ export async function readStructuredAgentSessionOptions(
   const model = saved.model ?? (options.current.model || selected.current.model || displayDefault)
   const projected = live?.projectCurrent?.({ ...saved, ...(model ? { model } : {}) })
   const reportedEffort = projected?.confirmed?.includes('effort') ? projected.effort : undefined
-  // After every await: a pick or a replaced child since the live read retires its report.
-  const currentChild =
-    live && started.kind === 'live' && started.session.child === started.child
-      ? started.child
-      : undefined
-  const transcriptSource = currentChild ? options : undefined
   const current = {
     ...selected.current,
     ...options.current,
@@ -249,17 +243,19 @@ export async function readStructuredAgentSessionOptions(
       current.serviceTier = projected.options.serviceTier
     }
   }
+  // After every await: a pick or a replaced child since the live read retires its report.
+  const transcriptIsCurrent =
+    live && started.kind === 'live' && started.session.child === started.child
+  if (options.transcriptSessionId !== undefined && !transcriptIsCurrent) {
+    options = { ...options, transcriptPath: undefined, transcriptSessionId: undefined }
+  }
   return {
     ...options,
     ...recovery,
-    ...(options.transcriptSessionId !== undefined
-      ? {
-          transcriptPath: transcriptSource?.transcriptPath,
-          transcriptSessionId: transcriptSource?.transcriptSessionId
-        }
-      : {}),
     forkSupport:
-      capabilities?.fork === 'checkpoint'
+      capabilities?.fork === 'checkpoint' ||
+      capabilities?.fork === 'portable' ||
+      capabilities?.portableFork
         ? 'supported'
         : capabilities?.fork === 'tip'
           ? (live?.forkSupport ?? readAcpForkSupport(agent))
@@ -300,6 +296,11 @@ export async function readStructuredAgentSessionOptions(
       : {}),
     // Live children may narrow declared capabilities, never expand them.
     acceptsImages: capabilities?.imagePrompts === true && options.acceptsImages !== false,
+    steering: capabilities
+      ? capabilities.steering === 'inject' && options.steering !== 'queue'
+        ? 'inject'
+        : 'queue'
+      : undefined,
     ...structuredAgentSessionThreadGoalReport(
       capabilities?.threadGoal === true,
       goalSource.goal,

@@ -156,7 +156,9 @@ function NativeChatActivityMapSession({
     enabled: pane.isVisible && controller.readCurrent && hostOnline
   })
   const nativeContextUsage =
-    controller.contextUsage && pane.agent === 'codex'
+    controller.contextUsage?.usedTokens != null &&
+    controller.contextUsage.windowTokens != null &&
+    pane.agent === 'codex'
       ? {
           ...controller.contextUsage,
           estimated: true,
