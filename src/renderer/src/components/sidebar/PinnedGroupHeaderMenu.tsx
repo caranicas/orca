@@ -22,7 +22,6 @@ export function PinnedGroupHeaderMenu() {
           type="button"
           variant="ghost"
           size="icon-xs"
-          className="can-hover:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
           data-repo-header-action=""
           aria-label={t('custom.pins.actions', 'Pinned group actions')}
           onPointerDown={handleRepoHeaderActionPointerDown}

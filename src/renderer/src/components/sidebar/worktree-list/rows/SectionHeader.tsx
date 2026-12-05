@@ -342,7 +342,11 @@ export function renderWorktreeSectionHeaderRow(
               <div className="flex min-w-0 items-center gap-1.5">
                 <div className="min-w-0 truncate text-[13px] font-semibold leading-4">{label}</div>
                 {isPinnedHeader ? collapseAffordance : null}
-                {isPinnedHeader ? <PinnedGroupHeaderMenu /> : null}
+                {isPinnedHeader ? (
+                  <span className="inline-flex shrink-0 can-hover:opacity-0 group-hover:opacity-100 focus-within:opacity-100 has-[button[aria-expanded=true]]:opacity-100">
+                    <PinnedGroupHeaderMenu />
+                  </span>
+                ) : null}
                 {hostContext ? <ProjectHeaderHostLabel context={hostContext} /> : null}
                 <RepoForkIndicator upstream={row.repo?.upstream} />
                 <FolderPathStatusIndicator status={projectGroupPathStatus} />
