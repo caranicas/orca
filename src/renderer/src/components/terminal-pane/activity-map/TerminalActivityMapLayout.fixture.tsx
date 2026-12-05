@@ -100,6 +100,8 @@ function TerminalFixture() {
             showAlwaysOnHeaders
             isTabPinned={false}
             paneCount={1}
+            isSplit={false}
+            sessionRestoredBannerPaneIds={new Map()}
             activePaneId={1}
             panes={[pane]}
             paneTitles={{}}

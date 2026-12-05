@@ -6,6 +6,7 @@ import {
 } from '../../../../../../../shared/native-chat/transcript/streaming/native-chat-merge'
 import type { NativeChatMessage } from '../../../../../../../shared/native-chat/native-chat-types'
 import { NATIVE_CHAT_INITIAL_LIMIT } from '../../../viewport/history/native-chat-pagination'
+import { pruneRowUpdates, trimReadWindow } from './native-chat-row-updates'
 import type { ReadState } from './native-chat-live-session-contract'
 import type { NativeChatSessionTransport } from './native-chat-session-transport'
 
@@ -23,6 +24,7 @@ type Input = {
   setLoadingEarlier: Dispatch<SetStateAction<boolean>>
   setRead: Dispatch<SetStateAction<ReadState>>
   setAppended: Dispatch<SetStateAction<NativeChatMessage[]>>
+  setUpdates: Dispatch<SetStateAction<ReadonlyMap<string, NativeChatMessage>>>
   setHasMore: Dispatch<SetStateAction<boolean>>
 }
 
@@ -40,6 +42,7 @@ export function useNativeChatTrimHistory({
   setLoadingEarlier,
   setRead,
   setAppended,
+  setUpdates,
   setHasMore
 }: Input) {
   const hasOlderBase = read.phase === 'ready' && read.messages.length > NATIVE_CHAT_INITIAL_LIMIT
@@ -59,20 +62,14 @@ export function useNativeChatTrimHistory({
     const merger = appendMergerRef.current
     const bounded = boundNativeChatWindow(merger.list, NATIVE_CHAT_INITIAL_LIMIT)
     const trimmedAppend = bounded !== merger.list
-    setRead((current) => {
-      if (current.phase !== 'ready') {
-        return current
-      }
-      // Evict the base too when the append prefix is gone, keeping one contiguous suffix.
-      const messages = trimmedAppend
-        ? []
-        : boundNativeChatWindow(current.messages, NATIVE_CHAT_INITIAL_LIMIT)
-      return messages === current.messages ? current : { ...current, messages }
-    })
+    setRead((current) => trimReadWindow(current, trimmedAppend, NATIVE_CHAT_INITIAL_LIMIT))
     if (trimmedAppend) {
       replaceList(merger, bounded)
       setAppended(merger.list)
     }
+    setUpdates((current) =>
+      pruneRowUpdates(current, read, trimmedAppend, bounded, NATIVE_CHAT_INITIAL_LIMIT)
+    )
     if (hasOlderBase || trimmedAppend) {
       setHasMore(true)
     }
@@ -90,6 +87,8 @@ export function useNativeChatTrimHistory({
     setLoadingEarlier,
     setRead,
     setAppended,
+    setUpdates,
+    read,
     setHasMore
   ])
 }

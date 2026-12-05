@@ -1,11 +1,3 @@
-import {
-  nativeChatLineDecoderForAgent,
-  type NativeChatLineDecoder
-} from './transcript-decoding/native-chat-line-decoder'
-export {
-  nativeChatLineDecoderForAgent,
-  type NativeChatLineDecoder
-} from './transcript-decoding/native-chat-line-decoder'
 import { readOpenCodeNativeChatTranscriptTail } from './transcript-history/opencode/transcript-opencode'
 import type {
   NativeChatTailArgs,
@@ -18,6 +10,10 @@ import type {
 } from '../../shared/native-chat/native-chat-types'
 import { resolveNativeChatTranscriptAgent } from '../../shared/native-chat/native-chat-agent-support'
 import { resolveSessionFilePath } from './session-file-resolver'
+import {
+  nativeChatLineDecoderForAgent,
+  type NativeChatLineDecoder
+} from './transcript-decoding/transcript-line-decoder-for-agent'
 import { transcriptFallbackId } from './transcript-streaming/transcript-fallback-id'
 import { inTranscriptFileOrder } from './transcript-streaming/transcript-file-order'
 import { extendTranscriptBoundary } from './transcript-watching/transcript-file-version'
@@ -38,6 +34,8 @@ import { createTranscriptActivityReader } from './transcript-activity-reader'
 import type { TerminalActivityTelemetry } from '../../shared/agent-session/activity/terminal-activity-telemetry'
 
 export const MAX_NATIVE_CHAT_TRANSCRIPT_RECORD_BYTES = 2 * 1024 * 1024
+
+export { nativeChatLineDecoderForAgent, type NativeChatLineDecoder }
 
 export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecycle>(
   filePath: string,
