@@ -26,14 +26,15 @@ import { useNativeChatTranscriptLifecycle } from './use-native-chat-transcript-l
 import { useNativeChatHookStatus } from '../../status/use-native-chat-hook-status'
 import { useNativeChatAssembledMessages } from '../assembly/use-native-chat-assembled-messages'
 import { createNativeChatReadRetryTimer } from './native-chat-read-retry-timer'
-import {
-  openNativeChatTranscriptStream,
-  nextNativeChatTranscriptSubscriptionId
-} from './native-chat-stream-teardown'
+import { openNativeChatTranscriptStream } from './native-chat-stream-teardown'
 import { takeNativeChatOpenWake } from '../../../pane/routing/native-chat-open-wake'
-
-// Keep the base axis stable through non-ready reads.
-const EMPTY_MESSAGES: readonly NativeChatMessage[] = []
+import {
+  EMPTY_NATIVE_CHAT_MESSAGES as EMPTY_MESSAGES,
+  formatNativeChatSourceKey,
+  mergeBoundedRowUpdates,
+  nextNativeChatSubscriptionId as nextSubscriptionId,
+  NO_NATIVE_CHAT_ROW_UPDATES as NO_UPDATES
+} from './native-chat-row-updates'
 
 // New transcripts may take minutes to flush (#8401); explicit host-pending frames override this guessed retry window.
 export const NOTFOUND_RETRY_WINDOW_MS = 60_000
@@ -67,6 +68,8 @@ export function useNativeChatLiveSession(
 
   // Separate live appends from snapshots so pagination cannot lose in-flight content.
   const [appended, setAppended] = useState<NativeChatMessage[]>([])
+  // In-place rewrites of rows this generation already holds; a new generation starts empty.
+  const [updates, setUpdates] = useState(NO_UPDATES)
   // Cache the id index so each frame costs O(incoming), not O(existing).
   const appendMergerRef = useRef<ReturnType<typeof createNativeChatMerger>>(undefined!)
   if (appendMergerRef.current == null) {
@@ -76,28 +79,20 @@ export function useNativeChatLiveSession(
   const [hookState, hookStateStartedAt, hookHasWorkingSubagents] = useNativeChatHookStatus(paneKey)
 
   const latestEnabled = useRef(enabled)
-  // Read, not a dependency: the source key below already changes with the pane.
   const latestPaneKey = useRef(paneKey)
-  // Fence late frames before passive cleanup closes the previous stream.
+  const latestBaseMessages = useRef(EMPTY_MESSAGES)
   useLayoutEffect(() => {
     latestEnabled.current = enabled
     latestPaneKey.current = paneKey
-  }, [enabled, paneKey])
+    latestBaseMessages.current = read.phase === 'ready' ? read.messages : EMPTY_MESSAGES
+  }, [enabled, paneKey, read])
   const latestSessionId = useRef<string | null>(sessionId)
   latestSessionId.current = sessionId
   // Owner flips can retain sessionId; transport identity must also fence stale pagination.
   const latestTransport = useRef(transport)
   latestTransport.current = transport
   const transcriptEpochRef = useRef(0)
-  const sourceKey = JSON.stringify([
-    paneKey,
-    runtimeEnvironmentId ?? null,
-    agent,
-    sessionId,
-    transcriptPath ?? null,
-    wantActivityMap,
-    activityMapOptions
-  ])
+  const sourceKey = formatNativeChatSourceKey(args)
   const retainedSourceKeyRef = useRef(sourceKey)
 
   useEffect(() => {
@@ -110,24 +105,18 @@ export function useNativeChatLiveSession(
     if (sourceChanged) {
       limitRef.current = NATIVE_CHAT_INITIAL_LIMIT
     }
-    if (!enabled) {
-      if (sourceChanged) {
-        transcriptLifecycleControl.reset()
-        setActivityMap(undefined)
-        setRead({ phase: 'loading' })
-        replaceList(appendMergerRef.current, [])
-        setAppended([])
-        setHasMore(false)
-      }
+    // A suspended pane keeps its committed transcript until its source changes.
+    if (!enabled && !sourceChanged) {
       return () => undefined
     }
     transcriptLifecycleControl.reset()
     setActivityMap(undefined)
-    if (!sessionId) {
-      setRead({ phase: 'ready', messages: [] })
-      replaceList(appendMergerRef.current, [])
-      setAppended([])
-      setHasMore(false)
+    setRead(enabled && !sessionId ? { phase: 'ready', messages: [] } : { phase: 'loading' })
+    replaceList(appendMergerRef.current, [])
+    setAppended([])
+    setUpdates(NO_UPDATES)
+    setHasMore(false)
+    if (!enabled || !sessionId) {
       return () => undefined
     }
 
@@ -139,10 +128,6 @@ export function useNativeChatLiveSession(
     const retryTimer = createNativeChatReadRetryTimer()
     const retryStartedAt = Date.now()
     const activeSessionId = sessionId
-    setRead({ phase: 'loading' })
-    replaceList(appendMergerRef.current, [])
-    setAppended([])
-    setHasMore(false)
     const wake = {
       wakeWslDistro: takeNativeChatOpenWake(latestPaneKey.current, sourceKey),
       activityMap: wantActivityMap,
@@ -189,7 +174,7 @@ export function useNativeChatLiveSession(
 
     loadSession(0)
 
-    const subscriptionId = nextNativeChatTranscriptSubscriptionId()
+    const subscriptionId = nextSubscriptionId()
     const closeStream = openNativeChatTranscriptStream(
       transport,
       {
@@ -234,8 +219,15 @@ export function useNativeChatLiveSession(
           const messages = boundNativeChatWindow(frame.messages, limitRef.current)
           replaceList(appendMergerRef.current, messages)
           setAppended([])
+          setUpdates(NO_UPDATES)
           setRead({ phase: 'ready', messages: appendMergerRef.current.list })
           setHasMore(frame.hasMore || messages !== frame.messages)
+          return
+        }
+        if (frame.type === 'updated') {
+          const base = latestBaseMessages.current
+          const live = appendMergerRef.current.indexById
+          setUpdates((current) => mergeBoundedRowUpdates(current, frame.messages, base, live))
           return
         }
         transcriptLifecycleControl.append(frame.lifecycle)
@@ -299,6 +291,7 @@ export function useNativeChatLiveSession(
     setLoadingEarlier,
     setRead,
     setAppended,
+    setUpdates,
     setHasMore
   })
 
@@ -308,7 +301,8 @@ export function useNativeChatLiveSession(
     agent,
     sessionId,
     baseMessages,
-    appended
+    appended,
+    updates
   })
 
   return useNativeChatLiveReadResult({

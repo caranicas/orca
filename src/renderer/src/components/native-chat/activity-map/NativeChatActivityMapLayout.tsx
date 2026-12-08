@@ -1,15 +1,4 @@
-import {
-  NativeChatCrewFrame,
-  NativeChatCrewPanel
-} from '../../orchestration-crew/NativeChatCrewPanel'
-import {
-  useId,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-  type ComponentProps
-} from 'react'
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { NativeChatActivityMap } from './NativeChatActivityMap'
 import { useActivityMapJournal } from './use-activity-map-journal'
 import { codexContextPercentage } from '../../../../../shared/agent-session/activity/terminal-activity-telemetry'
@@ -74,7 +63,6 @@ export function NativeChatActivityMapLayout({
   controller,
   agentLabel,
   hostOnline,
-  crew,
   children
 }: {
   pane: Omit<NativeChatStructuredViewProps, 'mode'>
@@ -84,7 +72,6 @@ export function NativeChatActivityMapLayout({
   controller: ActivityController
   agentLabel: string
   hostOnline: boolean
-  crew?: ComponentProps<typeof NativeChatCrewPanel>
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -121,13 +108,7 @@ export function NativeChatActivityMapLayout({
           ) : null
         }
       >
-        {crew ? (
-          <NativeChatCrewFrame panel={<NativeChatCrewPanel {...crew} />}>
-            {children}
-          </NativeChatCrewFrame>
-        ) : (
-          children
-        )}
+        {children}
       </NativeChatActivityMapFrame>
     </>
   )
@@ -175,7 +156,9 @@ function NativeChatActivityMapSession({
     enabled: pane.isVisible && controller.readCurrent && hostOnline
   })
   const nativeContextUsage =
-    controller.contextUsage && pane.agent === 'codex'
+    controller.contextUsage?.usedTokens != null &&
+    controller.contextUsage.windowTokens != null &&
+    pane.agent === 'codex'
       ? {
           ...controller.contextUsage,
           estimated: true,

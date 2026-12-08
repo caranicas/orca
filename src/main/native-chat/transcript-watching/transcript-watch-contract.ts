@@ -40,6 +40,8 @@ export type SubscribeNativeChatTranscriptArgs = ResolveSessionFileOptions & {
     lifecycle?: NativeChatTurnLifecycle,
     activityMap?: TerminalActivityTelemetry
   ) => void
+  /** Already-published rows rewritten in place: same ids, offsets and order. Absent falls back to onReplace. */
+  onUpdate?: (messages: NativeChatMessage[]) => void
   initialLimit?: number
   sourceOrder?: boolean
   filePath?: string
@@ -64,6 +66,19 @@ export type NativeChatTailArgs = ResolveSessionFileOptions & {
   activityMapOptions?: ActivityMapProviderOptions
   activityMap?: boolean
 }
+export type NativeChatTailPage<L> = {
+  messages: NativeChatMessage[]
+  activityMap?: TerminalActivityTelemetry
+  lifecycle?: L
+  messageOffsets?: number[]
+  consumedTo: number
+  hasMore: boolean
+  beforeOffset: number
+  latestTimestamp?: number
+  malformedRecordCount?: number
+  oversizedRecordCount?: number
+}
+
 export type NativeChatTailResult =
   | {
       messages: NativeChatMessage[]

@@ -1,14 +1,7 @@
-import {
-  nativeChatLineDecoderForAgent,
-  type NativeChatLineDecoder
-} from './transcript-decoding/native-chat-line-decoder'
-export {
-  nativeChatLineDecoderForAgent,
-  type NativeChatLineDecoder
-} from './transcript-decoding/native-chat-line-decoder'
 import { readOpenCodeNativeChatTranscriptTail } from './transcript-history/opencode/transcript-opencode'
 import type {
   NativeChatTailArgs,
+  NativeChatTailPage,
   NativeChatTailResult
 } from './transcript-watching/transcript-watch-contract'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
@@ -18,6 +11,10 @@ import type {
 } from '../../shared/native-chat/native-chat-types'
 import { resolveNativeChatTranscriptAgent } from '../../shared/native-chat/native-chat-agent-support'
 import { resolveSessionFilePath } from './session-file-resolver'
+import {
+  nativeChatLineDecoderForAgent,
+  type NativeChatLineDecoder
+} from './transcript-decoding/transcript-line-decoder-for-agent'
 import { transcriptFallbackId } from './transcript-streaming/transcript-fallback-id'
 import { inTranscriptFileOrder } from './transcript-streaming/transcript-file-order'
 import { extendTranscriptBoundary } from './transcript-watching/transcript-file-version'
@@ -34,10 +31,13 @@ import {
   transcriptFileStat
 } from './transcript-filesystem/wsl-transcript-fs-access'
 import { wslTranscriptFsRefusal } from './transcript-filesystem/wsl-transcript-fs-error'
+import { isZstdTranscriptPath } from './transcript-streaming/transcript-zstd-decompression'
+import { readZstdNativeChatTranscriptTailFile } from './transcript-streaming/transcript-zstd-tail-reader'
 import { createTranscriptActivityReader } from './transcript-activity-reader'
-import type { TerminalActivityTelemetry } from '../../shared/agent-session/activity/terminal-activity-telemetry'
 
 export const MAX_NATIVE_CHAT_TRANSCRIPT_RECORD_BYTES = 2 * 1024 * 1024
+
+export { nativeChatLineDecoderForAgent, type NativeChatLineDecoder }
 
 export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecycle>(
   filePath: string,
@@ -56,19 +56,21 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
     message: NativeChatMessage | null
   ) => void,
   activity?: ReturnType<typeof createTranscriptActivityReader>
-): Promise<{
-  messages: NativeChatMessage[]
-  activityMap?: TerminalActivityTelemetry
-  lifecycle?: L
-  messageOffsets?: number[]
-  consumedTo: number
-  hasMore: boolean
-  beforeOffset: number
-  latestTimestamp?: number
-  malformedRecordCount?: number
-  oversizedRecordCount?: number
-}> {
+): Promise<NativeChatTailPage<L>> {
   signal?.throwIfAborted()
+  if (isZstdTranscriptPath(filePath)) {
+    const page = await readZstdNativeChatTranscriptTailFile(filePath, limit, decode, {
+      includeTrailingLine,
+      endOffset,
+      decodeLifecycle,
+      signal,
+      onConsumedBoundary,
+      sourceOrder,
+      onDecodedLine,
+      observeActivity: activity?.observe
+    })
+    return activity ? { ...page, activityMap: activity.snapshot() } : page
+  }
   const end = Math.min(
     (await transcriptFileStat(filePath, 'exact', signal)).size,
     endOffset ?? Number.MAX_SAFE_INTEGER
@@ -260,8 +262,9 @@ export async function readNativeChatTranscriptTail(
   }
   let filePath: string | null
   try {
+    const opts = { ...args, includeCompressedCodex: args.includeCompressedCodex ?? true }
     filePath =
-      args.filePath ?? (await resolveSessionFilePath(args.agent, args.sessionId, args, signal))
+      args.filePath ?? (await resolveSessionFilePath(args.agent, args.sessionId, opts, signal))
   } catch (error) {
     signal?.throwIfAborted()
     // Gate refusal is unavailable, never proof of a missing transcript.

@@ -36,13 +36,13 @@ function plan(
   grouping: PinnedWorkspaceGrouping,
   overrides: Partial<SidebarRowPlanInputs> = {}
 ) {
+  const repo = { id: 'repo', path: '/repo', displayName: 'Repo', badgeColor: '', addedAt: 0 }
   return planSidebarRows({
     groupBy: 'none',
     sortBy: 'manual',
     worktrees,
-    repoMap: new Map([
-      ['repo', { id: 'repo', path: '/repo', displayName: 'Repo', badgeColor: '', addedAt: 0 }]
-    ]),
+    repoMap: new Map([[repo.id, repo]]),
+    repos: [repo],
     prGroupOf: () => 'in-progress',
     workspaceStatuses: cloneDefaultWorkspaceStatuses(),
     projectOrderBy: 'manual',
@@ -257,6 +257,7 @@ describe('custom pinned workspace sections', () => {
     }).render(new Set())
     const collapsed = scopeHostSectionCollapse({
       rows: rendered,
+      plannedRows: rendered,
       collapsedGroups: new Set([remoteKey])
     })
     expect(collapsed.filter((entry) => entry.type === 'item')).toHaveLength(0)
