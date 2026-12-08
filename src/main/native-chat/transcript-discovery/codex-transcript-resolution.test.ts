@@ -56,6 +56,18 @@ describe('Codex compressed rollout reads and resolution', () => {
     await expect(cap).rejects.toThrow(ZstdTranscriptSizeLimitError)
   })
 
+  it('retains model activity outside the visible page of a compressed rollout', async () => {
+    const filePath = join(mkDir(), 'rollout.jsonl.zst')
+    const metadata = JSON.stringify({ type: 'turn_context', payload: { model: 'review-model' } })
+    write(filePath, z(`${metadata}\n${rollout(3)}`))
+    const args = { agent: 'codex' as const, sessionId: ID, filePath, limit: 1 }
+    await readNativeChatTranscriptTail(args)
+    expect(await readNativeChatTranscriptTail({ ...args, activityMap: true })).toMatchObject({
+      hasMore: true,
+      activityMap: { model: 'review-model' }
+    })
+  })
+
   it('prefers live plain rollouts across homes and normalizes Windows/WSL paths', async () => {
     const root = mkDir()
     const legacy = join(root, 'codex-runtime-home/home/sessions')

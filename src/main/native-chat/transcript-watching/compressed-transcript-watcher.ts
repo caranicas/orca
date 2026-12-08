@@ -73,10 +73,10 @@ export async function installCompressedTranscriptWatcher(
     }
     const nextArgs: SubscribeNativeChatTranscriptArgs = { ...args, filePath: nextPath }
     if (args.onReplace || args.onInitialSnapshot) {
-      nextArgs.onInitialSnapshot = (m, h, b, e, lc) =>
+      nextArgs.onInitialSnapshot = (m, h, b, e, lc, activityMap) =>
         !e && args.onReplace
-          ? args.onReplace(m, h, b, lc)
-          : args.onInitialSnapshot?.(m, h, b, e, lc)
+          ? args.onReplace(m, h, b, lc, activityMap)
+          : args.onInitialSnapshot?.(m, h, b, e, lc, activityMap)
     }
     const next = await installTranscriptWatcher(nextPath, decode, nextArgs, abort.signal)
     if (!next || closed) {
