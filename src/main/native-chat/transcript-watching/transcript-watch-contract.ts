@@ -66,6 +66,19 @@ export type NativeChatTailArgs = ResolveSessionFileOptions & {
   activityMapOptions?: ActivityMapProviderOptions
   activityMap?: boolean
 }
+export type NativeChatTailPage<L> = {
+  messages: NativeChatMessage[]
+  activityMap?: TerminalActivityTelemetry
+  lifecycle?: L
+  messageOffsets?: number[]
+  consumedTo: number
+  hasMore: boolean
+  beforeOffset: number
+  latestTimestamp?: number
+  malformedRecordCount?: number
+  oversizedRecordCount?: number
+}
+
 export type NativeChatTailResult =
   | {
       messages: NativeChatMessage[]

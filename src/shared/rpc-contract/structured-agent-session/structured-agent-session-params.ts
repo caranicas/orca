@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { BotLinkOpenTargetSchema } from '../../bots/bot-link-open-target'
 import { ActivityMapProviderOptionsParam } from '../activity-map-params'
-import { AgentSessionOptions, CompactInstructions } from './structured-agent-session-message-params'
+import { CompactInstructions } from './structured-agent-session-message-params'
 import { TerminalClose } from '../terminal/terminal-unary-params'
 import { Identifier, JournalCursor, SessionId } from './structured-agent-session-identifiers'
 import {
@@ -277,17 +277,6 @@ export const RewindCheckpointParams = lazyZodSchema(() =>
     .object({
       sessionId: SessionId,
       itemId: Identifier('Invalid item id', 4096)
-    })
-    .strict()
-)
-
-export const SwitchProviderParams = lazyZodSchema(() =>
-  z
-    .object({
-      envelope: MutationEnvelope,
-      agent: StructuredAgent,
-      options: AgentSessionOptions.optional(),
-      permissionMode: Identifier('Invalid permission mode').optional()
     })
     .strict()
 )

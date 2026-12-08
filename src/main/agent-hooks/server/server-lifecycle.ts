@@ -141,8 +141,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
               this.applyClaudeStatusLineModel(modelReport)
             }
           }
-          res.writeHead(204)
-          res.end()
+          res.writeHead(204).end()
           return
         }
         const source = resolveHookSource(pathname)
@@ -280,6 +279,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.programStatusFacetRepublishes.clear()
     this.clearAllTranscriptPolls()
     this.claudeOwedNotificationExpiry.clearAll()
+    this.dshChildLivenessExpiry.clearAll()
     this.endpointDir = null
     this.endpointFilePathCache = null
     this.endpointFileWritten = false
