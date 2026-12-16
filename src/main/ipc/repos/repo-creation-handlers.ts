@@ -6,6 +6,7 @@ import type { Store } from '../../persistence/loading-store/store'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { RepositoryMetadataOwner } from '../../workspaces/catalog/imported-folder-project-link'
 import { DEFAULT_REPO_BADGE_COLOR } from '../../../shared/repository/appearance/repo-badge-color'
+import { GENERAL_WORKSPACE_NAME, GENERAL_WORKSPACE_PARENT } from '../../../shared/general-workspace'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
@@ -100,6 +101,14 @@ export function registerRepoCreationHandlers(
       }
 
       const targetPath = join(parentPath, name)
+      const isGeneralWorkspace =
+        repoKind === 'folder' &&
+        targetPath ===
+          join(
+            getDefaultCreateProjectParent(store.getSettings()),
+            GENERAL_WORKSPACE_PARENT,
+            GENERAL_WORKSPACE_NAME
+          )
       let targetPathKeys = await getSavedProjectPathKeys(targetPath)
       // This creates a folder on this machine, so a remote project at the same path is not it.
       const isTargetRepo = (r: Repo): boolean =>
@@ -113,7 +122,7 @@ export function registerRepoCreationHandlers(
         return { repo: existing }
       }
 
-      // Accept empty preexisting folders without overwriting user files.
+      // General can outlive its project registration and keep its files.
       let createdDir = false
       let targetExists = false
       try {
@@ -139,7 +148,7 @@ export function registerRepoCreationHandlers(
       if (targetExists) {
         try {
           const entries = await readdir(targetPath)
-          if (entries.length > 0) {
+          if (entries.length > 0 && !isGeneralWorkspace) {
             return repoCreateFailure('targetNotEmpty', { name })
           }
         } catch (err) {
@@ -205,15 +214,6 @@ export function registerRepoCreationHandlers(
         }
       }
 
-      // IPC calls interleave while awaiting filesystem and Git work; recheck before registration.
-      targetPathKeys = await getSavedProjectPathKeys(targetPath)
-      const raceWinner = store.getRepos().find(isTargetRepo)
-      if (raceWinner) {
-        // A concurrent winner owns the directory even if this request created it.
-        emitRepoAdded('folder_picker', true, repoKind === 'git')
-        return { repo: raceWinner }
-      }
-
       // Register Git's checkout path so the new project stays its own selected checkout.
       const repoPath =
         repoKind === 'git'
@@ -224,6 +224,13 @@ export function registerRepoCreationHandlers(
         kind: repoKind,
         executionHostId: LOCAL_EXECUTION_HOST_ID
       })
+      // IPC calls interleave while awaiting filesystem and Git work; recheck before registration.
+      targetPathKeys = await getSavedProjectPathKeys(targetPath)
+      const raceWinner = store.getRepos().find(isTargetRepo)
+      if (raceWinner) {
+        emitRepoAdded('folder_picker', true, repoKind === 'git')
+        return { repo: raceWinner }
+      }
       const repo: Repo = {
         id: randomUUID(),
         path: repoPath,
