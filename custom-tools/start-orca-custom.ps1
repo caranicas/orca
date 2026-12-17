@@ -24,6 +24,10 @@ if ($ProfilePath) {
     $ProfilePath = Join-Path $OrcaTools 'orca-dev-windows'
 }
 $env:ORCA_DEV_USER_DATA_PATH = $ProfilePath
+# Bundled dev kept tens of GiB of native Rolldown output alive across renderer reloads.
+if ($null -eq $env:ORCA_DEV_BUNDLED) {
+    $env:ORCA_DEV_BUNDLED = '0'
+}
 Write-Host '[Orca custom] Starting your custom Windows build. Keep this console open while using Orca.'
 Write-Host "[Orca custom] Profile: $env:ORCA_DEV_USER_DATA_PATH"
 Push-Location $OrcaRepo
