@@ -27,10 +27,13 @@ export function installRendererCrashDiagnostics(surface: RendererSurface = 'main
   if (readHeapMetrics()) {
     startRendererLongTaskSampling()
     recordRendererMemorySample('startup')
-    rendererMemoryInterval = window.setInterval(
-      () => recordRendererMemorySample('interval'),
-      RENDERER_MEMORY_SAMPLE_INTERVAL_MS
-    )
+    rendererMemoryInterval = window.setInterval(() => {
+      // Chromium retains React's dev timing measures and their native buffers until cleared.
+      if (import.meta.env.DEV) {
+        performance.clearMeasures()
+      }
+      recordRendererMemorySample('interval')
+    }, RENDERER_MEMORY_SAMPLE_INTERVAL_MS)
   }
 }
 
