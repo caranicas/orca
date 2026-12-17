@@ -24,16 +24,18 @@ if ($ProfilePath) {
     $ProfilePath = Join-Path $OrcaTools 'orca-dev-windows'
 }
 $env:ORCA_DEV_USER_DATA_PATH = $ProfilePath
-# Bundled dev kept tens of GiB of native Rolldown output alive across renderer reloads.
-if ($null -eq $env:ORCA_DEV_BUNDLED) {
-    $env:ORCA_DEV_BUNDLED = '0'
-}
 Write-Host '[Orca custom] Starting your custom Windows build. Keep this console open while using Orca.'
 Write-Host "[Orca custom] Profile: $env:ORCA_DEV_USER_DATA_PATH"
+$OrcaPreviousBundled = $env:ORCA_DEV_BUNDLED
 Push-Location $OrcaRepo
 try {
+    # Bundled dev can retain native Rolldown output across renderer reloads.
+    if ($null -eq $OrcaPreviousBundled) {
+        $env:ORCA_DEV_BUNDLED = '0'
+    }
     & $OrcaNode.Source (Join-Path $OrcaRepo 'custom-tools/updates/fork-update-supervisor.mjs')
     if ($LASTEXITCODE -ne 0) { throw "Orca launcher exited with code $LASTEXITCODE." }
 } finally {
+    $env:ORCA_DEV_BUNDLED = $OrcaPreviousBundled
     Pop-Location
 }
